@@ -22,7 +22,7 @@ jobs:
         uses: docker/login-action@v3
         with:
           username: suriyadeepan22
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          password: ${{ secrets.SURIYADEEPAN22 }}
 
       - name: Build Docker image
         run: |
