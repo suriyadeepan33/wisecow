@@ -1,0 +1,39 @@
+
+name: Wisecow CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Docker image
+        run: |
+          docker build -t suriyadeepan22/wisecow:latest .
+          docker tag suriyadeepan22/wisecow:latest suriyadeepan22/wisecow:${{ github.sha }}
+
+      - name: Test Docker image
+        run: |
+          docker run --rm suriyadeepan22/wisecow:latest /usr/games/fortune
+
+      - name: Push Docker image
+        run: |
+          docker push suriyadeepan22/wisecow:latest
+          docker push suriyadeepan22/wisecow:${{ github.sha }}
