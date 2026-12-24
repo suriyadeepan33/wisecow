@@ -37,3 +37,63 @@ jobs:
         run: |
           docker push suriyadeepan22/wisecow:latest
           docker push suriyadeepan22/wisecow:${{ github.sha }}
+
+  deploy-to-minikube:
+    needs: build-and-push
+    runs-on: self-hosted
+
+    steps:
+      - name: Deploy to Minikube
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -e
+
+          KUBECONFIG_FILE=$(mktemp)
+          trap 'rm -f "$KUBECONFIG_FILE"' EXIT
+
+          echo "Generating restricted Kubernetes token..."
+
+          TOKEN=$(kubectl create token wisecow-github-runner \
+            -n default --duration=1h)
+
+          kubectl config set-cluster minikube \
+            --server=https://127.0.0.1:32771 \
+            --certificate-authority=/home/suriya/.minikube/ca.crt \
+            --embed-certs=true \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          kubectl config set-credentials github-runner \
+            --token="$TOKEN" \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          kubectl config set-context wisecow-context \
+            --cluster=minikube \
+            --user=github-runner \
+            --namespace=default \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          kubectl config use-context wisecow-context \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          echo "Deploying Wisecow image..."
+
+          kubectl set image deployment/wisecow \
+            wisecow=suriyadeepan22/wisecow:${IMAGE_TAG} \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          echo "Waiting for rolling update..."
+
+          kubectl rollout status deployment/wisecow \
+            --timeout=180s \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          echo "Checking deployment..."
+
+          kubectl get deployment wisecow \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          kubectl get pods \
+            --kubeconfig="$KUBECONFIG_FILE"
+
+          echo "Wisecow deployment completed successfully!"
